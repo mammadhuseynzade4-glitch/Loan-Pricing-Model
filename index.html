@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Pricing Model</title>
+<meta name="claude:search" content="Interactive corporate loan pricing calculator. Change deal terms such as rate, tenor, amortization, collateral, covenants and new-business commitments and see the full hurdle, total effective rate, pricing verdict, RAROC, minimum rate and discount range update live. Dark navy dashboard with a sticky result card and ready-made scenarios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04152B;
+  --surf:#0A2647; --surf2:#0E3057;
+  --line:#1B4677;
+  --abb:#0057C2; --abb2:#2E82E0; --abb3:#4A9BE8; --abb4:#8DC6FF; --abb5:#C2E2FF;
+  --deep:#003E8C;
+  --ink:#EEF5FC; --mute:#93A9C4; --dim:#5C7594;
+  --gold:#E8A317; --goldbg:#2B2010; --goldln:#6E4E12;
+  --red:#F0605D; --redbg:#2E1218; --redln:#7A2A2E;
+  --orng:#F08A3C; --orngbg:#2D1A0E; --orngln:#7A4618;
+  --grn:#3FBF8A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 620px at 76% -8%, rgba(0,87,194,.30), transparent 62%),
+    radial-gradient(820px 520px at 6% 102%, rgba(74,155,232,.14), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+  color:var(--ink); font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:15px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.num{font-family:'IBM Plex Mono',ui-monospace,Consolas,monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ===== sticky bar ===== */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(4,21,43,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topin{max-width:1440px;margin:0 auto;padding:10px 26px;display:flex;align-items:center;gap:22px}
+.tb-brand{font-size:12px;color:var(--mute);letter-spacing:.04em;white-space:nowrap}
+.tb-brand b{color:var(--ink);font-weight:600;letter-spacing:0}
+.tb-spacer{flex:1}
+.tb-metric{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.tb-metric .lab{font-size:10.5px;color:var(--dim)}
+.tb-metric .val{font:700 21px/1.15 'IBM Plex Mono',ui-monospace,Consolas,monospace;letter-spacing:-.02em;transition:color .35s}
+.tb-chip{padding:6px 14px;border-radius:99px;font:600 12px 'IBM Plex Sans',system-ui,sans-serif;color:#fff;white-space:nowrap;transition:background .35s}
+.tb-track{position:absolute;left:0;right:0;bottom:-1px;height:2px}
+.tb-fill{height:100%;width:0;transition:width .55s cubic-bezier(.22,.9,.3,1),background .35s}
+
+.wrap{max-width:1440px;margin:0 auto;padding:22px 26px 64px}
+.intro{display:flex;justify-content:space-between;align-items:flex-end;gap:22px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:29px;font-weight:700;letter-spacing:-.025em;line-height:1.12}
+h1 span{background:linear-gradient(92deg,var(--abb3),var(--abb4));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sub{color:var(--mute);font-size:13.5px;margin-top:7px;max-width:66ch}
+
+.presets{display:flex;gap:8px;flex-wrap:wrap;max-width:720px;justify-content:flex-end}
+.preset{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--surf2),var(--surf));border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:99px;font:500 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;transition:border-color .18s,transform .12s,box-shadow .18s}
+.preset:hover{border-color:var(--abb3);box-shadow:0 4px 18px -6px rgba(74,155,232,.5);transform:translateY(-1px)}
+.preset.on{border-color:var(--abb3);background:linear-gradient(180deg,#14427A,#0D3360)}
+.preset.gold{background:linear-gradient(180deg,#33270F,#241B0C);border-color:var(--goldln);color:#F5DCA2}
+.preset.gold:hover,.preset.gold.on{border-color:var(--gold);box-shadow:0 4px 18px -6px rgba(232,163,23,.5)}
+
+.grid{display:grid;grid-template-columns:1fr 440px;gap:20px;align-items:start}
+@media(max-width:1120px){.grid{grid-template-columns:1fr}.score{position:static!important}}
+
+.panel{background:linear-gradient(178deg,rgba(14,48,87,.75),rgba(10,38,71,.75));border:1px solid var(--line);border-radius:15px;padding:19px}
+.panel+.panel{margin-top:15px}
+.phead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ptitle{font-size:14px;font-weight:600;letter-spacing:-.005em}
+.ptitle .no{color:var(--abb3);margin-right:6px}
+.pnote{font-size:11.5px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+
+.crit{padding:10px 0;border-top:1px solid rgba(27,70,119,.5)}
+.cols>.crit:nth-child(-n+2){border-top:0;padding-top:0}
+.one>.crit:first-child{border-top:0;padding-top:0}
+.crow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}
+.cname{font-size:13px;font-weight:500}
+.cname em{font-style:normal;color:var(--dim);font-size:11px;margin-left:6px}
+.cval{font:600 12px 'IBM Plex Mono',ui-monospace,Consolas,monospace;color:var(--abb4);white-space:nowrap;display:inline-block;text-align:right}
+.cval.hot{animation:hot .6s ease}
+@keyframes hot{0%{transform:scale(1)}30%{transform:scale(1.18);color:#fff}100%{transform:scale(1)}}
+.hide{display:none!important}
+
+.opts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.opt{position:relative;overflow:hidden;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--mute);padding:6px 11px;border-radius:8px;font:500 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;transition:all .15s}
+.opt:hover{border-color:var(--abb3);color:var(--ink);background:rgba(74,155,232,.10)}
+.opt[aria-pressed="true"]{background:linear-gradient(180deg,var(--abb2),var(--abb));border-color:var(--abb3);color:#fff;box-shadow:0 3px 14px -4px rgba(0,87,194,.85)}
+.opt:focus-visible{outline:2px solid var(--abb4);outline-offset:2px}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .55s ease-out;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+select.opt{padding:7px 10px;min-width:260px;max-width:100%;color:var(--ink)}
+select.opt option{background:var(--surf);color:var(--ink)}
+.nin{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font:500 13px 'IBM Plex Mono',ui-monospace,Consolas,monospace;width:140px;transition:border-color .15s}
+.nin:focus{outline:none;border-color:var(--abb3);box-shadow:0 0 0 3px rgba(74,155,232,.18)}
+.nin.sm{width:96px;padding:5px 8px;font-size:12px}
+.unit{font-size:11.5px;color:var(--dim)}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:120px;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--abb) var(--p,50%),rgba(0,0,0,.35) var(--p,50%));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--abb2);box-shadow:0 2px 10px rgba(0,87,194,.7)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--abb2)}
+
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tb th{font:500 10.5px 'IBM Plex Sans',system-ui,sans-serif;color:var(--dim);text-align:left;padding:0 6px 6px;text-transform:uppercase;letter-spacing:.05em}
+table.tb td{padding:5px 6px;border-top:1px solid rgba(27,70,119,.5);vertical-align:middle}
+table.tb td.r,table.tb th.r{text-align:right}
+.tag{font:600 11px 'IBM Plex Mono',ui-monospace,Consolas,monospace;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:rgba(74,155,232,.14);color:var(--abb4)}
+.tag.bad{background:var(--redbg);color:var(--red)}
+.tag.warn{background:var(--goldbg);color:var(--gold)}
+details.more{margin-top:4px}
+details.more summary{cursor:pointer;color:var(--abb4);font-size:12.5px;list-style:none;padding:4px 0}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"▸ ";color:var(--abb3)}
+details.more[open] summary::before{content:"▾ "}
+
+/* ===== score card ===== */
+.score{position:sticky;top:72px;max-height:calc(100vh - 84px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#1B4677 transparent;padding-right:4px;margin-right:-4px}
+.score::-webkit-scrollbar{width:6px}.score::-webkit-scrollbar-thumb{background:#1B4677;border-radius:9px}
+.scorecard{position:relative;overflow:hidden;background:linear-gradient(165deg,#0D3A6B,#061B36);border:1px solid var(--line);border-radius:15px;padding:19px;transition:border-color .4s,box-shadow .4s}
+.scorecard::before{content:"";position:absolute;inset:-40% -20% auto -20%;height:70%;background:radial-gradient(closest-side,var(--glow,rgba(74,155,232,.22)),transparent);pointer-events:none;transition:background .5s}
+.vbanner{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:11px;border:1px solid;position:relative;transition:all .35s}
+.vsym{font-size:22px;line-height:1}
+.vtxt{font:700 17px 'IBM Plex Sans',system-ui,sans-serif;letter-spacing:.01em}
+.vreason{font-size:12.5px;color:var(--mute);margin-top:9px;line-height:1.45;position:relative}
+
+.gaugewrap{display:flex;align-items:center;gap:18px;position:relative;margin-top:15px}
+.gauge{position:relative;width:126px;height:126px;flex:none}
+.gauge svg{transform:rotate(-90deg)}
+.gauge .gnum{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#gRaroc{font:700 27px/1 'IBM Plex Mono',ui-monospace,Consolas,monospace;letter-spacing:-.035em;transition:color .35s}
+.gsub{font-size:10px;color:var(--dim);margin-top:4px;text-align:center;line-height:1.25}
+.gmeta{flex:1;min-width:0}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mute);padding:3px 0}
+.kv b{font:600 12.5px 'IBM Plex Mono',ui-monospace,Consolas,monospace;color:var(--ink)}
+.kv.big b{font-size:15px}
+.kv.sep{border-top:1px solid var(--line);margin-top:4px;padding-top:7px}
+
+.track{margin-top:16px}
+.tracklab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-bottom:6px}
+.brow{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.blab{width:64px;font-size:11px;color:var(--mute);flex:none}
+.bar{position:relative;flex:1;height:22px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:7px;display:flex;overflow:visible}
+.bar .clip{display:flex;width:100%;height:100%;border-radius:6px;overflow:hidden}
+.seg{height:100%;transition:width .6s cubic-bezier(.22,.9,.3,1);position:relative}
+.seg+.seg{border-left:1px solid rgba(4,21,43,.5)}
+.seg:hover{filter:brightness(1.25)}
+.tip{position:fixed;z-index:90;background:#02101F;border:1px solid var(--line);color:#fff;font:500 11px 'IBM Plex Sans',system-ui,sans-serif;padding:5px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
+.bval{width:58px;text-align:right;font:600 12px 'IBM Plex Mono',ui-monospace,Consolas,monospace;flex:none}
+.hmark{position:absolute;top:-5px;bottom:-5px;width:2px;background:#fff;border-radius:2px;box-shadow:0 0 8px rgba(255,255,255,.6);transition:left .6s cubic-bezier(.22,.9,.3,1);z-index:3}
+
+.mult{margin-top:12px;padding:10px 13px;border-radius:10px;background:rgba(0,87,194,.14);border:1px solid var(--line);transition:all .35s}
+.mult.penalty{background:var(--redbg);border-color:var(--redln)}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mult .lab{font-size:12px;color:var(--mute)}
+.mult .v{font:700 15px 'IBM Plex Mono',ui-monospace,Consolas,monospace}
+.mult.penalty .v{color:var(--red)}
+.mult .s{font-size:11.5px;color:var(--dim);margin-top:3px}
+
+.callout{margin-top:12px;padding:10px 13px;border-radius:10px;font-size:12.3px;line-height:1.45;display:none}
+.callout.show{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.callout.warn{background:var(--goldbg);border:1px solid var(--goldln);color:#F5DCA2}
+.callout.info{background:rgba(0,87,194,.14);border:1px solid var(--line);color:var(--mute)}
+.callout ul{margin-left:16px}
+.callout li+li{margin-top:3px}
+
+.bd{margin-top:13px;border-top:1px solid var(--line);padding-top:10px}
+.bdrow{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:12.3px}
+.chip{width:9px;height:9px;border-radius:3px;flex:none}
+.bdname{flex:1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdcalc{font:500 10.5px 'IBM Plex Mono',ui-monospace,Consolas,monospace;color:var(--dim);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.bdpts{font:700 12.5px 'IBM Plex Mono',ui-monospace,Consolas,monospace;min-width:62px;text-align:right}
+.bdrow.tot{border-top:1px solid var(--line);margin-top:3px;padding-top:6px}
+.bdrow.tot .bdname{color:var(--ink);font-weight:600}
+.bdrow.flash .bdpts{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(1)}28%{transform:scale(1.35);color:var(--abb4)}100%{transform:scale(1)}}
+
+#float{position:fixed;pointer-events:none;z-index:70;font:700 19px 'IBM Plex Mono',ui-monospace,Consolas,monospace;opacity:0;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+@keyframes fly{0%{opacity:0;transform:translateY(8px) scale(.85)}20%{opacity:1;transform:translateY(-5px) scale(1.12)}100%{opacity:0;transform:translateY(-48px) scale(1)}}
+
+.cmprow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(27,70,119,.5)}
+.cmprow:first-of-type{border-top:0}
+.cmpname{width:118px;font-size:12px;color:var(--mute);flex:none;line-height:1.25}
+.cmpname small{display:block;font-size:10.5px;color:var(--dim)}
+.cmpbar{position:relative;flex:1;height:10px;background:rgba(0,0,0,.3);border-radius:99px}
+.cmpfill{height:100%;border-radius:99px;transition:width .6s cubic-bezier(.22,.9,.3,1)}
+.omark{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--gold);border-radius:2px;transition:left .6s cubic-bezier(.22,.9,.3,1)}
+.cmpval{font:700 12.5px 'IBM Plex Mono',ui-monospace,Consolas,monospace;width:58px;text-align:right}
+.cmpst{font-size:11px;width:20px;text-align:center}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.dbox{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+.dbox .l{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.dbox .v{font:700 15px 'IBM Plex Mono',ui-monospace,Consolas,monospace;margin-top:2px}
+.dbox .s{font-size:11px;color:var(--mute);margin-top:1px}
+.pv{margin-top:12px}
+.pv td{font-family:'IBM Plex Mono',ui-monospace,Consolas,monospace;font-size:11.5px}
+.foot{margin-top:20px;color:var(--dim);font-size:11.5px;line-height:1.65}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topin">
+    <div class="tb-brand">ABB · FINANCE COE &nbsp;/&nbsp; <b>Loan Pricing Model — Corp</b></div>
+    <div class="tb-spacer"></div>
+    <div class="tb-metric"><span class="lab">Total rate vs full hurdle</span><span class="val num" id="tbGap">0 bp</span></div>
+    <div class="tb-metric"><span class="lab">RAROC vs target</span><span class="val num" id="tbRaroc">–</span></div>
+    <div class="tb-chip" id="tbChip">—</div>
+  </div>
+  <div class="tb-track"><div class="tb-fill" id="tbFill"></div></div>
+</div>
+
+<div class="wrap">
+<div class="intro">
+  <div>
+    <h1>Loan Pricing Model — <span>live demo</span></h1>
+    <p class="sub">Change any deal term and the full model recalculates instantly: full hurdle, total effective rate, the 4-level pricing verdict, RAROC, the exact minimum rate and the discount range the client's new business can pay for.</p>
+  </div>
+  <div class="presets" id="presets"></div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">Deal terms</div><div class="pnote">the loan being priced</div></div>
+      <div class="cols" id="p-deal"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">Client relationship</div><div class="pnote">last 12 months · CLTV test applies only to current clients with a negative CLTV</div></div>
+      <div class="cols" id="p-client"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">Collateral, risk weight &amp; capital</div><div class="pnote">drives the capital charge and the deposit LTV check</div></div>
+      <div class="cols" id="p-coll"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">Covenants</div><div class="pnote">financial breach → ◆ committee decision · efficiency shortfall → recovered in the hurdle</div></div>
+      <div id="p-cov"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">New business the client commits to bring</div><div class="pnote" id="nbTot"></div></div>
+      <div id="p-nb"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="ptitle">Bank assumptions</div><div class="pnote">ALCO / policy defaults — change only if needed</div></div>
+      <div class="cols" id="p-bank"></div>
+    </div>
+  </div>
+
+  <div class="score">
+    <div class="scorecard" id="card">
+      <div class="vbanner" id="vb"><span class="vsym" id="vsym">●</span><span class="vtxt" id="vtxt">—</span></div>
+      <div class="vreason" id="vreason"></div>
+
+      <div class="gaugewrap">
+        <div class="gauge">
+          <svg width="126" height="126" viewBox="0 0 126 126">
+            <defs>
+              <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#003E8C"/><stop offset="55%" stop-color="#0057C2"/><stop offset="100%" stop-color="#8DC6FF"/></linearGradient>
+              <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#B07A10"/><stop offset="100%" stop-color="#F3D391"/></linearGradient>
+            </defs>
+            <circle cx="63" cy="63" r="52" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="11"/>
+            <circle id="arc" cx="63" cy="63" r="52" fill="none" stroke="url(#gg)" stroke-width="11" stroke-linecap="round"
+                    stroke-dasharray="326.7" stroke-dashoffset="326.7" style="transition:stroke-dashoffset .6s cubic-bezier(.22,.9,.3,1)"/>
+            <line id="tgt" x1="106" y1="63" x2="122" y2="63" stroke="#fff" stroke-width="2.5" stroke-linecap="round" style="transform-origin:63px 63px;transition:transform .6s"/>
+          </svg>
+          <div class="gnum"><div id="gRaroc" class="num">–</div><div class="gsub">RAROC<br><span id="gTarget">target 20.01%</span></div></div>
+        </div>
+        <div class="gmeta">
+          <div class="kv"><span>Effective annual rate</span><b id="mEar">–</b></div>
+          <div class="kv"><span>+ Op. income margin</span><b id="mOim">–</b></div>
+          <div class="kv big"><span>Total effective rate</span><b id="mTot">–</b></div>
+          <div class="kv big"><span>Full hurdle</span><b id="mHur">–</b></div>
+          <div class="kv sep"><span>Margin over cost</span><b id="mGap">–</b></div>
+          <div class="kv"><span>RAROC − target</span><b id="mRt">–</b></div>
+        </div>
+      </div>
+
+      <div class="track">
+        <div class="tracklab"><span>Cost vs earnings (annual, % of loan)</span><span class="num" id="scaleLab"></span></div>
+        <div class="brow"><span class="blab">Full hurdle</span><div class="bar"><div class="clip" id="barH"></div><div class="hmark" id="hm1"></div></div><span class="bval num" id="bvH"></span></div>
+        <div class="brow"><span class="blab">Total rate</span><div class="bar"><div class="clip" id="barE"></div><div class="hmark" id="hm2"></div></div><span class="bval num" id="bvE"></span></div>
+      </div>
+
+      <div class="mult" id="mult">
+        <div class="mrow"><span class="lab">Minimum rate for approval</span><span class="v num" id="minv">–</span></div>
+        <div class="s" id="mins"></div>
+      </div>
+
+      <div class="callout" id="callout"></div>
+      <div class="bd" id="bd"></div>
+    </div>
+
+    <div class="panel" style="margin-top:15px">
+      <div class="phead" style="margin-bottom:6px"><div class="ptitle">Discount range</div><div class="pnote" id="limNote"></div></div>
+      <div id="cmp"></div>
+      <div class="dgrid">
+        <div class="dbox"><div class="l">Discount offered</div><div class="v num" id="dOff">–</div><div class="s" id="dVer">–</div></div>
+        <div class="dbox"><div class="l">Minimum delivery</div><div class="v num" id="dMin">–</div><div class="s" id="dMinS">–</div></div>
+      </div>
+      <table class="tb pv"><thead><tr><th>Today's money (AZN)</th><th class="r">Downside</th><th class="r">Base</th><th class="r">Upside</th></tr></thead><tbody id="pvb"></tbody></table>
+    </div>
+
+    <div class="panel" style="margin-top:15px">
+      <div class="phead" style="margin-bottom:6px"><div class="ptitle">Proposed rate vs minimum rates</div><div class="pnote">annual nominal rates, before discount</div></div>
+      <div id="refs"></div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div id="float" class="num"></div>
+<div class="tip" id="tip"></div>
+
+<script>
+/* ================= POLICY (mirrors the Policy sheet) ================= */
+const POLICY = {
+  ftpYears: [0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20],
+  ftp: {
+    AZN: [0.08, 0.085, 0.105, 0.125, 0.13, 0.13, 0.13, 0.13, 0.13, 0.13],
+    USD: [0.0594, 0.0599, 0.06, 0.0676, 0.0687, 0.0725, 0.0775, 0.0775, 0.0775, 0.0775],
+    EUR: [0.0494, 0.0515, 0.0546, 0.0548, 0.0541, 0.0506, 0.0506, 0.0506, 0.0506, 0.0506]
+  },
+  // NDF / FX-swap cost: [deposit ccy][loan ccy]
+  ndf: { AZN: { AZN: 0, USD: -0.05, EUR: -0.063 }, USD: { AZN: 0.0429, USD: 0, EUR: -0.0125 }, EUR: { AZN: 0.0429, USD: 0.0135, EUR: 0 } },
+  rw: [
+    ['C1', 'Cash-collateralised (AZN / bank metals pledge) or state / CB guarantee', 'Corporate / SME / Micro', 0],
+    ['C2', 'Third-party securities collateral, or state export guarantee', 'Corporate / SME / Micro', 0.2],
+    ['C3', 'Local-authority / municipal securities collateral, country risk', 'Corporate / SME / Micro', 0.5],
+    ['C4', 'Non-oil export financing, verified end-use', 'Corporate / SME / Micro', 0.5],
+    ['C5', 'Non-oil export financing, end-use not verified', 'Corporate / SME / Micro', 0.75],
+    ['C6', 'Municipal / Nakhchivan AR local securities collateral', 'Corporate / SME / Micro', 1],
+    ['C7', 'Other — national currency (AZN)', 'Corporate / SME / Micro', 1],
+    ['C8', 'Other — foreign currency, borrower FX-hedged', 'Corporate / SME / Micro', 1],
+    ['C9', 'Other — foreign currency, borrower unhedged', 'Corporate / SME / Micro', 2],
+    ['C10', 'Behavioural scoring model — business loan', 'Corporate / SME / Micro', 0.2],
+    ['S1', 'SME (legal definition) — AZN business loan, end-use documented', 'SME', 0.5]
+  ],
+  tenorFactor: t => t <= 36 ? 1 : t <= 60 ? 1.1 : 1.25,
+  guarantee: { 'None': 1, 'Partial (up to 50%)': 0.8, 'Full (over 50%)': 0.5 },
+  behavioural: { 'Non-behavioural': 1, 'Behavioural': 0.9 },
+  ccf: { 'Uncommitted / Unilaterally Cancellable': 0, 'Committed ≤ 1 year': 0.2, 'Committed > 1 year': 0.5, 'Guarantee / Acceptance': 1 },
+  collTypes: ['Cash / Deposit', 'Real Estate', 'Movable Asset / Equipment', 'Bank Guarantee / LC', 'Unsecured'],
+  maxLTV: 0.7,
+  stateRate: 0.01,
+  // product: [AKB/ASAN & cashback, direct opex, overheads]
+  products: {
+    'Corp Cash Loan (Non-E2E, AZN)': [0, 0.0011, 0.0332],
+    'Corp Cash Loan (Non-E2E, FX)': [0, 0.0011, 0.0287],
+    'Corp Cash Loan (SİF)': [0, 0.0011, 0.0419]
+  }
+};
+
+/* ================= HELPERS ================= */
+const pmtPos = (m, n, pv) => n <= 0 ? 0 : (m === 0 ? pv / n : pv * m / (1 - Math.pow(1 + m, -n)));   // = −PMT(m,n,pv)
+const r8 = x => Math.round(x * 1e8) / 1e8;
+
+function irr(cf) {
+  const npv = r => cf.reduce((a, c, t) => a + c / Math.pow(1 + r, t), 0);
+  const d = r => cf.reduce((a, c, t) => a - t * c / Math.pow(1 + r, t + 1), 0);
+  let r = 0.01;
+  for (let k = 0; k < 100; k++) {
+    const f = npv(r), g = d(r);
+    if (!isFinite(f) || !isFinite(g) || g === 0) break;
+    const nr = r - f / g;
+    if (Math.abs(nr - r) < 1e-15) { r = nr; return r; }
+    r = nr;
+    if (r <= -0.999) r = -0.9;
+  }
+  if (Math.abs(npv(r)) < 1e-6 * Math.abs(cf[0] || 1)) return r;
+  // fallback bisection
+  let lo = -0.99, hi = 1, flo = npv(lo), fhi = npv(hi);
+  if (flo * fhi > 0) return NaN;
+  for (let k = 0; k < 300; k++) {
+    const mid = (lo + hi) / 2, fm = npv(mid);
+    if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+
+/* Cash Flows sheet: schedule at a nominal annual rate */
+function cashFlows(S, nominal) {
+  const P = S.principal, T = Math.round(S.tenor), m = nominal / 12, type = S.amort;
+  const g = (type === 'Custom' || type === 'Bullet') ? 0 : Math.min(Math.max(0, Math.trunc(Number(S.grace) || 0)), Math.max(0, T - 1));
+  const inst = (type === 'Amortizing' && T > g) ? pmtPos(m, T - g, P) : 0;
+  const begin = [], interest = [], princ = [], flow = [-(P - P * S.commission)];
+  let bal = P;
+  for (let t = 1; t <= 240; t++) {
+    const inT = t <= T;
+    const C = bal, D = inT ? C * m : 0;
+    let E = 0;
+    if (inT) {
+      if (t === T) E = C;
+      else if (t <= g) E = 0;
+      else if (type === 'Bullet') E = 0;
+      else if (type === 'Amortizing') E = inst - D;
+      else if (type === 'Equal principal') E = Math.min(C, P / (T - g));
+      else E = Math.min(C, (Number((S.custom || [])[t - 1]) || 0) * P);
+    }
+    bal = inT ? C - E : 0;
+    begin.push(C); interest.push(D); princ.push(E);
+    if (t <= T) flow.push(D + E);
+  }
+  const i = irr(flow);
+  const ear = isFinite(i) ? Math.pow(1 + i, 12) - 1 : NaN;
+  const sE = princ.reduce((a, b) => a + b, 0);
+  const wal = sE !== 0 ? princ.reduce((a, e, k) => a + (k + 1) * e, 0) / sE / 12 : T / 12;
+  const avgBal = [];
+  for (let y = 0; y < 7; y++) { let s = 0; for (let k = 12 * y; k < 12 * y + 12; k++) s += begin[k]; avgBal.push(s / 12); }
+  return { ear, monthly: i, wal, avgBal, begin, princ, interest, grace: g, inst };
+}
+
+function ftpAt(dur, ccy) {
+  const Y = POLICY.ftpYears, F = POLICY.ftp[ccy];
+  const d = Math.min(Math.max(dur, Y[0]), Y[Y.length - 1]);
+  let row = 0; for (let k = 0; k < Y.length; k++) if (Y[k] <= d) row = k;
+  const up = Math.min(row + 1, Y.length - 1);
+  return Y[up] === Y[row] ? F[row] : F[row] + (d - Y[row]) / (Y[up] - Y[row]) * (F[up] - F[row]);
+}
+
+/* ================= ENGINE (faithful to the Corp sheet) ================= */
+function compute(S) {
+  const R = {};
+  const isNDF = S.structure === 'Deposit-backed + NDF (FX mismatch)';
+  const isState = S.structure === 'State back-to-back';
+  const fccy = isNDF ? S.collCcy : S.ccy;
+  const df = [1, 2, 3, 4, 5, 6, 7].map(y => 1 / Math.pow(1 + S.coe, y));
+  const share = [0, 1, 2, 3, 4, 5, 6].map(y => Math.max(0, Math.min(1, (S.tenor - 12 * y) / 12)));
+  const nAfter = S.rate + S.disc;
+  const cf = cashFlows(S, nAfter);
+  R.cf = cf;
+  // ⑥ build-up
+  R.stateRate = isState ? POLICY.stateRate : 0;
+  R.curveFTP = ftpAt(cf.wal, fccy);
+  R.ftp = isState ? R.stateRate : R.curveFTP;
+  R.ndf = isNDF ? POLICY.ndf[S.collCcy][S.ccy] : 0;
+  R.alphas = S.alphaLiq + S.alphaStrat + S.alphaBeh;
+  const rwRow = POLICY.rw.find(r => r[0] === S.rwCode);
+  R.rwCodeWeight = rwRow ? rwRow[3] : NaN;
+  R.ccf = POLICY.ccf[S.ccfCat];
+  R.ead = S.principal + R.ccf * S.undrawn;
+  R.rw = S.capApproach === 'ICAAP' ? S.icaapRW : R.rwCodeWeight;
+  R.capRatio = S.capApproach === 'ICAAP' ? S.icaapCR : S.minCR;
+  R.tenorF = POLICY.tenorFactor(S.tenor);
+  R.factors = (POLICY.guarantee[S.guarantee] ?? 1) * (POLICY.behavioural[S.behavioural] ?? 1);
+  R.capital = R.rw * R.capRatio * R.tenorF * R.factors * (S.principal ? R.ead / S.principal : 1);
+  R.capCharge = R.capital * S.coe / (1 - S.tax);
+  const pr = POLICY.products[S.product] || [0, 0, 0];
+  R.directOpex = pr[1] + (S.akb === 'Yes' ? pr[0] : 0);
+  R.overhead = pr[2];
+  R.opex = Math.max(0, R.directOpex + (S.opexBasis === 'Direct + overhead' ? R.overhead : 0));
+  R.hurdleNoCoR = R.ftp + R.ndf + R.alphas + R.capCharge + R.opex;
+  // ④ covenants
+  const pass = (a, t, l) => t === '>=' ? a >= l : a <= l;
+  R.finCov = S.finCov.map(c => ({ ...c, pass: pass(c.actual, c.test, c.limit) }));
+  R.covStatus = R.finCov.some(c => !c.pass) ? 'BREACH' : 'COMPLIANT';
+  const nbMargin = k => S.nb[k].margin;
+  const eff = [
+    ['Turnover', S.eff.turnover.actual, S.eff.turnover.limit, nbMargin(1)],
+    ['Operational income', S.opIncome, S.eff.opinc.limit, 1],
+    ['POS turnover', S.eff.pos.actual, S.eff.pos.limit, nbMargin(2)],
+    ['Salary', S.eff.salary.actual, S.eff.salary.limit, nbMargin(3)]
+  ];
+  R.effCov = eff.map(([n, a, l, mg]) => ({ name: n, actual: a, limit: l, margin: mg, pass: a >= l, lost: Math.max(0, l - a) * mg }));
+  R.lostIncome = S.customer === 'Current' ? R.effCov.reduce((s, e) => s + e.lost, 0) : 0;
+  // ⑪ PV of balance
+  R.pvBal = cf.avgBal.reduce((s, b, k) => s + b * df[k], 0);
+  R.covRec = R.pvBal ? R.lostIncome / R.pvBal : 0;
+  R.hurdle = R.hurdleNoCoR + S.cor + R.covRec;
+  R.ear = cf.ear;
+  R.gapLoan = R.ear - R.hurdle;
+  R.totalExp = S.principal + S.curExposure;
+  R.oim = R.totalExp ? S.opIncome / R.totalExp : 0;
+  R.total = R.ear + R.oim;
+  R.gap = R.total - R.hurdle;
+  R.raroc = R.capital ? (R.gap + R.capCharge) * (1 - S.tax) / R.capital : null;
+  R.rarocLoan = R.capital ? (R.gapLoan + R.capCharge) * (1 - S.tax) / R.capital : null;
+  R.target = S.coe;
+  // ⑦ checks
+  R.coverage = R.ead ? S.collValue / R.ead : 0;
+  if (S.collType === 'Cash / Deposit') {
+    const den = S.collValue * (1 - (S.collCcy !== S.ccy ? S.fxHaircut : 0));
+    R.depLTV = den ? S.principal / den : 0;
+    R.depStatus = R.depLTV > S.maxDepLTV ? '▲ REVIEW' : '● WITHIN LIMIT';
+  } else { R.depLTV = null; R.depStatus = '– n/a'; }
+  R.ltv = S.collValue ? S.principal / S.collValue : 0;
+  R.ltvStatus = (S.collType === 'Unsecured' || !S.collValue) ? '– n/a' : (S.collType === 'Cash / Deposit' || R.ltv <= POLICY.maxLTV) ? '● WITHIN LIMIT' : '▲ ABOVE LIMIT';
+  const depBacked = S.structure === 'Deposit-backed' || isNDF;
+  const g = Number(S.grace) || 0;
+  R.structure = (depBacked && S.collType !== 'Cash / Deposit') ? '▲ pick Cash / Deposit'
+    : (isNDF && S.collCcy === S.ccy) ? '▲ deposit ccy = loan ccy'
+    : ((S.product.includes('Non-E2E, AZN') && S.ccy !== 'AZN') || (S.product.includes('Non-E2E, FX') && S.ccy === 'AZN')) ? '▲ product ccy ≠ loan ccy'
+    : (S.product.includes('SİF') !== isState) ? '▲ SİF ↔ state structure'
+    : (g < 0 || g >= S.tenor || g !== Math.trunc(g)) ? '▲ grace period invalid' : '● consistent';
+  // ⑨–⑪ new business
+  R.nbLines = S.nb.map(l => ({ ...l, profit: l.volume * l.margin }));
+  R.nbProfit = R.nbLines.reduce((s, l) => s + l.profit, 0);
+  const sc = { down: S.scen.down, base: S.scen.base, up: S.scen.up };
+  R.years = [0, 1, 2, 3, 4, 5, 6].map(k => ({
+    df: df[k], share: share[k], avgBal: cf.avgBal[k],
+    loan: R.gapLoan * cf.avgBal[k],
+    down: R.nbProfit * S.ramp[k] * sc.down * share[k],
+    base: R.nbProfit * S.ramp[k] * sc.base * share[k],
+    up: R.nbProfit * S.ramp[k] * sc.up * share[k]
+  }));
+  const pv = key => R.years.reduce((s, y) => s + y[key] * y.df, 0);
+  R.pvLoan = pv('loan'); R.pvDown = pv('down'); R.pvBase = pv('base'); R.pvUp = pv('up');
+  R.netDown = R.pvLoan + R.pvDown; R.netBase = R.pvLoan + R.pvBase; R.netUp = R.pvLoan + R.pvUp;
+  // CLTV test
+  R.cltvApplies = S.customer === 'Current' && S.cltv < 0;
+  R.futureProfit = R.netDown + R.lostIncome;
+  R.comp = R.cltvApplies ? R.futureProfit / Math.abs(S.cltv) : null;
+  R.cltvResult = !R.cltvApplies ? '– n/a' : (r8(R.comp - S.minComp) >= 0 ? '▲ COVERED' : '■ NOT COVERED');
+  // headline verdict (E5)
+  if (!isFinite(R.ear) || !isFinite(R.hurdle)) R.verdict = '▲ CHECK INPUTS';
+  else if (r8(R.total - R.hurdle) < 0 || R.cltvResult[0] === '■') R.verdict = '■ REPRICING NEEDED';
+  else if (R.covStatus === 'BREACH') R.verdict = '◆ NEEDS COMMITTEE DECISION';
+  else if (r8(R.total - R.hurdle - S.reviewBand) < 0 || R.depStatus[0] === '▲') R.verdict = '▲ APPROVE (review)';
+  else R.verdict = '● CLEAR';
+  R.rarocStatus = R.raroc === null ? '– no capital required (RAROC not meaningful)'
+    : r8(R.raroc - R.target) >= 0 ? `● RAROC ABOVE TARGET (+${((R.raroc - R.target) * 100).toFixed(1)} pp)` : `▲ RAROC BELOW TARGET (${((R.raroc - R.target) * 100).toFixed(1)} pp)`;
+  // ⑧ gap to hurdle
+  R.needPerYear = Math.max(0, -R.gap) * S.principal;
+  R.needCommission = Math.max(0, -R.gap) * cf.wal;
+  R.needRate = nAfter + Math.max(0, -R.gap);
+
+  /* ----- exact minimum rates (⑪): same method as the workbook ----- */
+  const amort = S.amort === 'Amortizing';
+  // at a candidate nominal rate (in the cash flows): EAR, hurdle(n), PV of balance
+  const at = n => {
+    const c = cashFlows(S, n);
+    const ftpN = isState ? R.stateRate : ftpAt(c.wal, fccy);
+    const pvb = c.avgBal.reduce((s, b, k) => s + b * df[k], 0);
+    const h = R.hurdle - R.ftp - R.covRec + ftpN + (pvb ? R.lostIncome / pvb : 0);
+    return { ear: c.ear, h, pvb };
+  };
+  // closed form on the schedule (bullet / equal principal / custom) for a target EAR
+  const closed = targetEAR => {
+    const v = Math.pow(1 + targetEAR, 1 / 12);   // 1 + monthly
+    if (amort) {
+      const mm = v - 1;
+      return 12 * rateSolve(S.tenor, pmtPos(mm, S.tenor, S.principal * (1 - S.commission)), S.principal);
+    }
+    let sE = 0, sC = 0;
+    for (let t = 1; t <= 240; t++) { const f = Math.pow(v, -t); sE += cf.princ[t - 1] * f; sC += cf.begin[t - 1] * f; }
+    return 12 * (S.principal * (1 - S.commission) - sE) / sC;
+  };
+  const solve = (gfun, seed) => {   // secant from the seed, then a safeguarded bracket
+    let x0 = seed, x1 = seed + 0.002, f0 = gfun(x0), f1 = gfun(x1);
+    for (let k = 0; k < 60 && Math.abs(f1) > 1e-13; k++) {
+      if (f1 === f0) break;
+      const x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
+      x0 = x1; f0 = f1; x1 = x2; f1 = gfun(x1);
+      if (!isFinite(f1)) return NaN;
+    }
+    return x1;
+  };
+  R.minEARestH = R.hurdle - R.oim;
+  const seedH = closed(R.minEARestH);
+  R.minCF_h = amort ? solve(n => { const a = at(n); return a.ear + R.oim - a.h; }, seedH) : seedH;
+  if (R.cltvApplies) {
+    R.minEARestC = R.hurdle + (S.minComp * Math.abs(S.cltv) - R.pvDown - R.lostIncome) / R.pvBal;
+    const seedC = closed(R.minEARestC);
+    R.minCF_c = amort ? solve(n => { const a = at(n); return (a.ear - a.h) * a.pvb + R.pvDown + R.lostIncome - S.minComp * Math.abs(S.cltv); }, seedC) : seedC;
+  } else R.minCF_c = null;
+  const seedB = closed(R.hurdle);
+  R.beCF = amort ? solve(n => { const a = at(n); return a.ear - a.h; }, seedB) : seedB;
+  R.minEAR_h = amort ? at(R.minCF_h).ear : R.minEARestH;
+  R.minRate_h = Math.max(0, R.minCF_h - S.disc);
+  R.minRate_c = R.cltvApplies ? Math.max(0, R.minCF_c - S.disc) : null;
+  R.minRate = Math.max(R.minRate_h, R.minRate_c ?? 0);
+  R.binding = (R.minRate_c ?? 0) > R.minRate_h ? 'CLTV test' : 'hurdle';
+  R.minCF = Math.max(0, R.minCF_h, R.cltvApplies ? R.minCF_c : 0);
+  R.breakEven = Math.max(0, R.beCF - S.disc);
+
+  /* ----- ⑫ discount range ----- */
+  R.discOffered = -S.disc;
+  R.verdictLimit = Math.max(0, Math.trunc(Number(((S.rate - R.minCF) * 10000).toPrecision(15))) / 10000);
+  const raw = nb => R.pvBal ? Math.max(0, R.discOffered + (R.pvLoan + nb) / R.pvBal) : 0;
+  R.rawDown = raw(R.pvDown); R.rawBase = raw(R.pvBase); R.rawUp = raw(R.pvUp); R.rawOwn = raw(0);
+  R.dDown = Math.min(R.verdictLimit, R.rawDown);
+  R.dBase = Math.min(R.verdictLimit, R.rawBase);
+  R.dUp = Math.min(R.verdictLimit, R.rawUp);
+  R.dOwn = Math.min(R.verdictLimit, R.rawOwn);
+  const ann = R.nbProfit * S.ramp.reduce((s, r, k) => s + r * df[k] * share[k], 0);
+  R.minDelivery = ann ? Math.max(0, -R.pvLoan / ann) : 0;
+  R.discVerdict = S.rate < R.minCF ? '■ RATE BELOW MINIMUM'
+    : R.discOffered <= R.dDown ? '● SAFE'
+    : R.discOffered <= R.dBase ? '▲ DELIVERY-DEPENDENT'
+    : R.discOffered <= R.dUp ? '▲ ONLY IF FULLY DELIVERED' : '■ NOT AFFORDABLE';
+  R.limitStatus = R.verdictLimit < R.rawDown ? '▲ limits all scenarios' : R.verdictLimit < R.rawUp ? '▲ limits some scenarios' : '● not limiting';
+  return R;
+}
+
+/* Excel RATE(nper, pmt, pv) for −PMT annuity: solve pmt = pv·r/(1−(1+r)^−n) */
+function rateSolve(n, pmt, pv) {
+  const f = r => (Math.abs(r) < 1e-12 ? pv / n : pv * r / (1 - Math.pow(1 + r, -n))) - pmt;
+  let lo = -0.5, hi = 1;
+  for (let k = 0; k < 200; k++) { const mid = (lo + hi) / 2; if (f(mid) > 0) hi = mid; else lo = mid; }
+  return (lo + hi) / 2;
+}
+
+if (typeof module !== 'undefined') module.exports = { compute, cashFlows, POLICY };
+
+
+/* ================= STATE ================= */
+const BASE = {"client": "Azza", "ccy": "AZN", "structure": "Standard", "amort": "Bullet", "grace": 0.0, "tenor": 12.0, "principal": 2000000.0, "rate": 0.11, "commission": 0.005, "cor": 0.0027, "customer": "Current", "cltv": 32790.0, "opIncome": 30780.0, "curExposure": 0.0, "product": "Corp Cash Loan (Non-E2E, AZN)", "collType": "Unsecured", "collCcy": "AZN", "collValue": 0.0, "undrawn": 0.0, "ccfCat": "Committed ≤ 1 year", "rwCode": "C7", "guarantee": "None", "behavioural": "Non-behavioural", "capApproach": "Prudential", "icaapRW": 1.05, "icaapCR": 0.13, "coe": 0.2001, "tax": 0.2, "minCR": 0.14, "opexBasis": "Direct costs only", "akb": "Yes", "alphaLiq": 0.0, "alphaStrat": 0.0, "alphaBeh": 0.0, "disc": 0.0, "fxHaircut": 0.08, "maxDepLTV": 0.95, "reviewBand": 0.0015, "minComp": 1.0, "finCov": [{"name": "Debt Service Coverage (DSCR)", "actual": 0.0, "test": ">=", "limit": 0.0}, {"name": "Leverage (Debt / EBITDA)", "actual": 0.0, "test": "<=", "limit": 0.0}, {"name": "Collateral Coverage", "actual": 0.0, "test": ">=", "limit": 0.0}], "eff": {"turnover": {"actual": 0.0, "limit": 0.0}, "opinc": {"limit": 0.0}, "pos": {"actual": 0.0, "limit": 0.0}, "salary": {"actual": 0.0, "limit": 0.0}}, "nb": [{"name": "Operating-account balances kept with ABB (average)", "volume": 100000.0, "margin": 0.05}, {"name": "Payment turnover through ABB accounts (per year)", "volume": 15000000.0, "margin": 0.0012}, {"name": "POS / acquiring turnover (per year)", "volume": 71700.0, "margin": 1.0}, {"name": "Payroll / salary project (annual payroll)", "volume": 0.0, "margin": 0.0}, {"name": "FX conversion through ABB (per year)", "volume": 8500000.0, "margin": 0.002470588235294118}, {"name": "Term deposits placed with ABB (average)", "volume": 0.0, "margin": 0.0}, {"name": "Trade finance — LC / LG fees (annual issued volume)", "volume": 2500.0, "margin": 1.0}, {"name": "Other cross-sell (annual net income)", "volume": 0.0, "margin": 1.0}], "ramp": [0.5, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0], "scen": {"down": 0.5, "base": 0.8, "up": 1.0}};
+const clone = o => JSON.parse(JSON.stringify(o));
+let S = clone(BASE);
+const nbWith = (i, vol) => BASE.nb.map((l, k) => k === i ? { ...l, volume: vol } : l);
+const PRESETS = [
+  ['Proposed pricing', {}, true],
+  ['Minimum pricing', 'MIN'],
+  ['3-year amortizing', { amort: 'Amortizing', tenor: 36, rate: 0.16 }],
+  ['Loss-making client', { amort: 'Amortizing', tenor: 36, rate: 0.14, cltv: -200000 }],
+  ['Covenant breach', { rate: 0.15, finCov: [{ ...BASE.finCov[0], actual: 1.1, limit: 1.25 }, { ...BASE.finCov[1], actual: 3, limit: 4 }, BASE.finCov[2]] }],
+  ['Deposit-backed', { structure: 'Deposit-backed', rate: 0.13, collType: 'Cash / Deposit', collValue: 2050000, rwCode: 'C1' }],
+  ['Discount paid by new business', { rate: 0.125, disc: -0.004, nb: nbWith(2, 5000) }]
+];
+let presetOn = 0;
+
+/* ================= FORMAT ================= */
+const pct = (x, d = 2) => (x === null || x === undefined || !isFinite(x)) ? '–' : (x * 100).toFixed(d) + '%';
+const bp = x => !isFinite(x) ? '–' : (x >= 0 ? '+' : '−') + Math.abs(Math.round(x * 10000)) + ' bp';
+const money = x => !isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('en-US');
+const VCOL = { '●': ['#4A9BE8', 'rgba(74,155,232,.14)', '#2E6FB3', 'rgba(74,155,232,.22)'], '▲': ['#E8A317', '#2B2010', '#6E4E12', 'rgba(232,163,23,.22)'],
+  '◆': ['#F08A3C', '#2D1A0E', '#7A4618', 'rgba(240,138,60,.22)'], '■': ['#F0605D', '#2E1218', '#7A2A2E', 'rgba(240,96,93,.24)'] };
+
+/* ================= UI BUILDERS ================= */
+const $ = s => document.querySelector(s);
+const get = p => p.split('.').reduce((o, k) => o?.[k], S);
+const set = (p, v) => { const ks = p.split('.'); let o = S; ks.slice(0, -1).forEach(k => o = o[k]); o[ks[ks.length - 1]] = v; };
+const SYNC = [];   // refreshers for inputs when presets load
+const CHIPS = [];  // chip / select highlight refreshers, run on every render
+const VALS = [];   // [elementId, fn(R)] live value labels
+function ripple(btn, e) {
+  const r = document.createElement('span'); r.className = 'ripple';
+  const rect = btn.getBoundingClientRect(), d = Math.max(rect.width, rect.height);
+  r.style.width = r.style.height = d + 'px';
+  r.style.left = ((e.clientX || rect.left + rect.width / 2) - rect.left - d / 2) + 'px';
+  r.style.top = ((e.clientY || rect.top + rect.height / 2) - rect.top - d / 2) + 'px';
+  btn.appendChild(r); setTimeout(() => r.remove(), 560);
+}
+let uid = 0;
+function crit(host, name, note, valFn, showFn) {
+  const id = 'v' + (++uid);
+  const d = document.createElement('div'); d.className = 'crit';
+  d.innerHTML = `<div class="crow"><div class="cname">${name}${note ? `<em>${note}</em>` : ''}</div><div class="cval" id="${id}">${valFn ? '—' : ''}</div></div><div class="opts"></div>`;
+  $(host).appendChild(d);
+  if (valFn) VALS.push([id, valFn]);
+  if (showFn) SHOWS.push([d, showFn]);
+  return d.querySelector('.opts');
+}
+const SHOWS = [];
+function chips(host, name, note, path, items, valFn, showFn) {
+  const el = crit(host, name, note, valFn, showFn);
+  const btns = items.map(it => {
+    const [label, val] = Array.isArray(it) ? it : [it, it];
+    const b = document.createElement('button'); b.className = 'opt'; b.type = 'button'; b.textContent = label; b._val = val;
+    b.onclick = e => { ripple(b, e); set(path, val); render(b); };
+    el.appendChild(b); return b;
+  });
+  const sync = () => btns.forEach(b => b.setAttribute('aria-pressed', String(get(path) === b._val)));
+  SYNC.push(sync); CHIPS.push(sync); sync();
+}
+function select(host, name, note, path, items, valFn, showFn) {
+  const el = crit(host, name, note, valFn, showFn);
+  const s = document.createElement('select'); s.className = 'opt';
+  items.forEach(it => { const [label, val] = Array.isArray(it) ? it : [it, it]; const o = document.createElement('option'); o.value = val; o.textContent = label; s.appendChild(o); });
+  s.onchange = () => { set(path, s.value); render(s); };
+  el.appendChild(s);
+  SYNC.push(() => s.value = get(path));
+  CHIPS.push(SYNC[SYNC.length - 1]);
+  SYNC[SYNC.length - 1]();
+}
+/* number input; k = display multiplier (100 for %), optional slider [min,max,step] in display units */
+function number(host, name, note, path, o = {}) {
+  const el = crit(host, name, note, o.val, o.show);
+  const k = o.k || 1, dec = o.dec ?? 0;
+  let rg = null;
+  if (o.slider) {
+    rg = document.createElement('input'); rg.type = 'range';
+    [rg.min, rg.max, rg.step] = o.slider; el.appendChild(rg);
+  }
+  const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'nin' + (o.slider ? ' sm' : ''); inp.step = o.step || 'any';
+  if (o.min !== undefined) inp.min = o.min;
+  el.appendChild(inp);
+  if (o.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = o.unit; el.appendChild(u); }
+  const paint = () => { if (rg) rg.style.setProperty('--p', ((rg.value - rg.min) / (rg.max - rg.min) * 100) + '%'); };
+  const sync = () => { const v = get(path) * k; inp.value = +v.toFixed(dec + 4) === Math.round(v) ? Math.round(v) : +v.toFixed(Math.max(dec, 2)); if (rg) { rg.value = v; paint(); } };
+  inp.oninput = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return; set(path, v / k); if (rg) { rg.value = v; paint(); } render(inp); };
+  if (rg) rg.oninput = () => { const v = parseFloat(rg.value); set(path, v / k); inp.value = +v.toFixed(Math.max(dec, 2)); paint(); render(rg); };
+  SYNC.push(sync); sync();
+}
+function text(host, name, note, path, valFn) {
+  const el = crit(host, name, note, valFn);
+  const inp = document.createElement('input'); inp.className = 'nin'; inp.style.width = '220px'; inp.style.fontFamily = "'IBM Plex Sans',system-ui,sans-serif";
+  inp.oninput = () => { set(path, inp.value); render(null); };
+  el.appendChild(inp); SYNC.push(() => inp.value = get(path)); SYNC[SYNC.length - 1]();
+}
+
+function buildAll() {
+  /* ① deal terms */
+  text('#p-deal', 'Client name', '', 'client', () => 'shown on the summary');
+  chips('#p-deal', 'Loan currency', '', 'ccy', ['AZN', 'USD', 'EUR'], R => `FTP curve ${S.structure === 'Deposit-backed + NDF (FX mismatch)' ? S.collCcy : S.ccy}`);
+  chips('#p-deal', 'Funding / support structure', '', 'structure', [['Standard', 'Standard'], ['Deposit-backed', 'Deposit-backed'], ['Deposit + NDF', 'Deposit-backed + NDF (FX mismatch)'], ['State back-to-back', 'State back-to-back']], R => `FTP ${pct(R.ftp)}`);
+  chips('#p-deal', 'Amortization', '', 'amort', ['Bullet', 'Amortizing', 'Equal principal'], R => `average life ${R.cf.wal.toFixed(2)} yrs`);
+  number('#p-deal', 'Principal grace period', 'interest only', 'grace', { unit: 'months', min: 0, val: R => S.grace > 0 ? `principal from month ${R.cf.grace + 1}` : 'no grace', show: () => S.amort !== 'Bullet' });
+  number('#p-deal', 'Tenor', '', 'tenor', { unit: 'months', min: 1, slider: [1, 120, 1], val: R => `${S.tenor} months · capital × ${R.tenorF.toFixed(2)}` });
+  number('#p-deal', 'Loan principal', '', 'principal', { unit: 'AZN', min: 0, val: () => money(S.principal) });
+  number('#p-deal', 'Proposed nominal rate', 'annual', 'rate', { k: 100, dec: 2, unit: '%', slider: [0, 30, 0.01], val: R => `effective ${pct(R.ear)}` });
+  number('#p-deal', 'Discount (−) / buffer (+)', 'on the proposed rate', 'disc', { k: 100, dec: 2, unit: '%', slider: [-3, 1, 0.01], val: () => `in cash flows ${pct(S.rate + S.disc)}` });
+  number('#p-deal', 'Upfront commission', '', 'commission', { k: 100, dec: 2, unit: '% of principal', val: () => money(S.principal * S.commission) + ' AZN' });
+  number('#p-deal', 'Cost of risk', 'annual, from Risk', 'cor', { k: 100, dec: 2, unit: '%', val: R => `+${pct(S.cor)} in hurdle` });
+  select('#p-deal', 'Corp product', 'Product P&L', 'product', Object.keys(POLICY.products), R => `opex ${pct(R.opex)}`);
+  /* ① client */
+  chips('#p-client', 'Customer', '', 'customer', ['New', 'Current'], () => S.customer === 'Current' ? 'CLTV test on' : 'CLTV test off');
+  number('#p-client', 'Customer lifetime value (CLTV)', 'last 12 months', 'cltv', { unit: 'AZN', val: R => R.cltvApplies ? R.cltvResult.replace(/^[^ ]+ /, '') + ` · ${pct(R.comp, 0)}` : (S.cltv >= 0 ? 'positive — test n/a' : 'n/a'), show: () => S.customer === 'Current' });
+  number('#p-client', 'Net operational income', 'last 12 months', 'opIncome', { unit: 'AZN', min: 0, val: R => `margin ${pct(R.oim)}` });
+  number('#p-client', 'Current exposure', 'existing liabilities', 'curExposure', { unit: 'AZN', min: 0, val: R => `total ${money(R.totalExp)}` });
+  /* ②③ */
+  chips('#p-coll', 'Collateral type', '', 'collType', POLICY.collTypes, R => R.depStatus !== '– n/a' ? `deposit LTV ${pct(R.depLTV, 1)}` : R.ltvStatus !== '– n/a' ? `LTV ${pct(R.ltv, 0)}` : 'no collateral');
+  chips('#p-coll', 'Collateral / deposit currency', '', 'collCcy', ['AZN', 'USD', 'EUR'], () => S.collCcy !== S.ccy && S.collType === 'Cash / Deposit' ? `FX haircut ${pct(S.fxHaircut, 0)}` : '', () => S.collType !== 'Unsecured' || S.structure !== 'Standard');
+  number('#p-coll', 'Collateral value — now', '', 'collValue', { unit: 'AZN', min: 0, val: R => `coverage ${pct(R.coverage, 0)}`, show: () => S.collType !== 'Unsecured' });
+  select('#p-coll', 'Prudential risk-weight code', 'CBAR A15', 'rwCode', POLICY.rw.map(r => [`${r[0]} — ${r[1]}`, r[0]]), R => `RW ${pct(R.rwCodeWeight, 0)}`);
+  number('#p-coll', 'Undrawn commitment', '', 'undrawn', { unit: 'AZN', min: 0, val: R => `EAD ${money(R.ead)}` });
+  select('#p-coll', 'CCF category', 'undrawn only', 'ccfCat', Object.keys(POLICY.ccf), R => `CCF ${pct(R.ccf, 0)}`, () => S.undrawn > 0);
+  chips('#p-coll', 'Guarantee fund', '', 'guarantee', Object.keys(POLICY.guarantee), () => `capital × ${POLICY.guarantee[S.guarantee].toFixed(2)}`);
+  chips('#p-coll', 'Behavioural model', '', 'behavioural', Object.keys(POLICY.behavioural), R => `capital ${pct(R.capital, 1)} of loan`);
+  /* ④ covenants */
+  const cov = $('#p-cov');
+  cov.innerHTML = `<table class="tb"><thead><tr><th>Financial covenant</th><th class="r">Actual</th><th>Test</th><th class="r">Limit</th><th class="r">Result</th></tr></thead><tbody id="fcb"></tbody></table>
+    <table class="tb" style="margin-top:12px"><thead><tr><th>Efficiency covenant <span style="text-transform:none">(current clients)</span></th><th class="r">Actual</th><th class="r">Limit</th><th class="r">Lost income</th><th class="r">Result</th></tr></thead><tbody id="ecb"></tbody></table>`;
+  const cell = (tr, path, cls = 'nin sm') => { const td = document.createElement('td'); td.className = 'r'; const i = document.createElement('input'); i.type = 'number'; i.className = cls; i.step = 'any';
+    i.oninput = () => { const v = parseFloat(i.value); if (isFinite(v)) { set(path, v); render(i); } }; SYNC.push(() => i.value = get(path)); SYNC[SYNC.length - 1](); td.appendChild(i); tr.appendChild(td); };
+  S.finCov.forEach((c, k) => {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${c.name}</td>`; cell(tr, `finCov.${k}.actual`);
+    const td = document.createElement('td'); const s = document.createElement('select'); s.className = 'opt'; s.style.minWidth = '64px'; s.style.padding = '4px 6px';
+    ['>=', '<='].forEach(x => { const o = document.createElement('option'); o.value = x; o.textContent = x === '>=' ? '≥' : '≤'; s.appendChild(o); });
+    s.onchange = () => { set(`finCov.${k}.test`, s.value); render(s); }; SYNC.push(() => s.value = get(`finCov.${k}.test`)); SYNC[SYNC.length - 1]();
+    td.appendChild(s); tr.appendChild(td); cell(tr, `finCov.${k}.limit`);
+    const r = document.createElement('td'); r.className = 'r'; r.id = 'fcr' + k; tr.appendChild(r); $('#fcb').appendChild(tr);
+  });
+  [['Turnover', 'eff.turnover.actual', 'eff.turnover.limit'], ['Operational income', null, 'eff.opinc.limit'], ['POS turnover', 'eff.pos.actual', 'eff.pos.limit'], ['Salary', 'eff.salary.actual', 'eff.salary.limit']].forEach(([n, a, l], k) => {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${n}</td>`;
+    if (a) cell(tr, a); else { const td = document.createElement('td'); td.className = 'r num'; td.id = 'eopi'; td.style.fontSize = '12px'; tr.appendChild(td); }
+    cell(tr, l);
+    const lo = document.createElement('td'); lo.className = 'r num'; lo.id = 'ecl' + k; lo.style.fontSize = '12px'; tr.appendChild(lo);
+    const r = document.createElement('td'); r.className = 'r'; r.id = 'ecr' + k; tr.appendChild(r); $('#ecb').appendChild(tr);
+  });
+  /* ⑨ new business */
+  const nb = $('#p-nb');
+  nb.innerHTML = `<table class="tb"><thead><tr><th>Commitment</th><th class="r">Annual volume</th><th class="r">Net margin, %</th><th class="r">Profit at 100%</th></tr></thead><tbody id="nbb"></tbody></table>
+    <div style="margin-top:16px"><div class="ptitle" style="font-size:13px;margin-bottom:8px">Ramp-up &amp; delivery scenarios</div><div><table class="tb"><thead><tr><th>Ramp-up</th>${[1, 2, 3, 4, 5, 6, 7].map(y => `<th class="r">Y${y}</th>`).join('')}</tr></thead><tbody><tr id="rampr"><td>share reached</td></tr></tbody></table>
+    <div class="cols" id="p-scen" style="margin-top:10px"></div></div></div>`;
+  S.nb.forEach((l, k) => {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td style="font-size:12px">${l.name}</td>`;
+    const c1 = document.createElement('td'); c1.className = 'r'; const i1 = document.createElement('input'); i1.type = 'number'; i1.className = 'nin sm'; i1.style.width = '120px';
+    i1.oninput = () => { const v = parseFloat(i1.value); if (isFinite(v)) { S.nb[k].volume = v; render(i1); } }; SYNC.push(() => i1.value = S.nb[k].volume); SYNC[SYNC.length - 1](); c1.appendChild(i1); tr.appendChild(c1);
+    const c2 = document.createElement('td'); c2.className = 'r'; const i2 = document.createElement('input'); i2.type = 'number'; i2.className = 'nin sm'; i2.step = 'any';
+    i2.oninput = () => { const v = parseFloat(i2.value); if (isFinite(v)) { S.nb[k].margin = v / 100; render(i2); } }; SYNC.push(() => i2.value = +(S.nb[k].margin * 100).toFixed(4)); SYNC[SYNC.length - 1](); c2.appendChild(i2); tr.appendChild(c2);
+    const c3 = document.createElement('td'); c3.className = 'r num'; c3.id = 'nbp' + k; c3.style.fontSize = '12px'; tr.appendChild(c3);
+    $('#nbb').appendChild(tr);
+  });
+  S.ramp.forEach((r, k) => { const td = document.createElement('td'); td.className = 'r'; const i = document.createElement('input'); i.type = 'number'; i.className = 'nin sm'; i.style.width = '58px'; i.step = 'any';
+    i.oninput = () => { const v = parseFloat(i.value); if (isFinite(v)) { S.ramp[k] = v / 100; render(i); } }; SYNC.push(() => i.value = +(S.ramp[k] * 100).toFixed(2)); SYNC[SYNC.length - 1](); td.appendChild(i); $('#rampr').appendChild(td); });
+  number('#p-scen', 'Downside delivery', 'share of commitments', 'scen.down', { k: 100, unit: '%', val: R => money(R.pvDown) + ' PV' });
+  number('#p-scen', 'Base delivery', '', 'scen.base', { k: 100, unit: '%', val: R => money(R.pvBase) + ' PV' });
+  number('#p-scen', 'Upside delivery', '', 'scen.up', { k: 100, unit: '%', val: R => money(R.pvUp) + ' PV' });
+  /* ⑤ bank */
+  chips('#p-bank', 'Capital approach', '', 'capApproach', ['Prudential', 'ICAAP'], R => `RW ${pct(R.rw, 0)} × ${pct(R.capRatio, 1)}`);
+  number('#p-bank', 'ICAAP risk weight', '', 'icaapRW', { k: 100, unit: '%', show: () => S.capApproach === 'ICAAP' });
+  number('#p-bank', 'ICAAP capital ratio', '', 'icaapCR', { k: 100, unit: '%', show: () => S.capApproach === 'ICAAP' });
+  number('#p-bank', 'Minimum total capital ratio', 'CBAR 2026', 'minCR', { k: 100, unit: '%', show: () => S.capApproach !== 'ICAAP' });
+  number('#p-bank', 'Cost of equity', 'ALCO · = RAROC target', 'coe', { k: 100, dec: 2, unit: '%', val: R => `capital charge ${pct(R.capCharge)}` });
+  number('#p-bank', 'Profit tax rate', '', 'tax', { k: 100, unit: '%', val: () => `÷ ${(1 - S.tax).toFixed(2)}` });
+  chips('#p-bank', 'Opex basis', '', 'opexBasis', ['Direct costs only', 'Direct + overhead'], R => `opex ${pct(R.opex)}`);
+  chips('#p-bank', 'AKB / ASAN & cashback in opex', '', 'akb', ['Yes', 'No']);
+  number('#p-bank', 'Alpha — liquidity (LCR / NSFR)', '', 'alphaLiq', { k: 100, dec: 2, unit: '%' });
+  number('#p-bank', 'Alpha — strategic (ALCO)', '', 'alphaStrat', { k: 100, dec: 2, unit: '%' });
+  number('#p-bank', 'Alpha — behavioural / prepayment', '', 'alphaBeh', { k: 100, dec: 2, unit: '%' });
+  number('#p-bank', 'Review band above hurdle', '▲ inside the band', 'reviewBand', { k: 100, dec: 2, unit: '%', val: () => `${Math.round(S.reviewBand * 10000)} bp` });
+  number('#p-bank', 'Max LTV for deposit-backed loans', '', 'maxDepLTV', { k: 100, unit: '%' });
+  number('#p-bank', 'FX haircut on a deposit', 'other currency', 'fxHaircut', { k: 100, unit: '%' });
+  number('#p-bank', 'Minimum CLTV compensation', '', 'minComp', { k: 100, unit: '%' });
+  /* presets */
+  const ph = $('#presets');
+  PRESETS.forEach(([n, ov, gold], i) => {
+    const b = document.createElement('button'); b.className = 'preset' + (gold ? ' gold' : ''); b.textContent = n;
+    b.onclick = e => { ripple(b, e); const name = S.client;
+      const o = ov === 'MIN' ? { rate: Math.ceil(compute(BASE).minRate * 10000 - 1e-9) / 10000 } : clone(ov);
+      S = Object.assign(clone(BASE), o); S.client = name; presetOn = i; SYNC.forEach(f => f()); render(b); };
+    ph.appendChild(b);
+  });
+}
+
+/* ================= ANIMATION ================= */
+const ANIM = {};
+function animateTo(id, target, fmt) {
+  const st = ANIM[id] || (ANIM[id] = { cur: target, raf: null });
+  cancelAnimationFrame(st.raf);
+  if (!isFinite(target)) { $(id).textContent = fmt(target); st.cur = 0; return; }
+  const start = isFinite(st.cur) ? st.cur : target, delta = target - start, t0 = performance.now(), D = 560;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    st.cur = start + delta * e; $(id).textContent = fmt(st.cur);
+    if (k < 1) st.raf = requestAnimationFrame(step); else { st.cur = target; $(id).textContent = fmt(target); }
+  };
+  st.raf = requestAnimationFrame(step);
+}
+function floatTxt(txt, good, r) {
+  if (!txt || !r) return;
+  const f = $('#float'); f.textContent = txt; f.style.color = good ? '#8DC6FF' : '#F0605D';
+  f.style.left = Math.min(r.right + 10, innerWidth - 120) + 'px'; f.style.top = (r.top - 2) + 'px';
+  f.style.animation = 'none'; void f.offsetWidth; f.style.animation = 'fly 1s ease-out';
+}
+const tip = $('#tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (t) { tip.textContent = t.dataset.tip; tip.style.opacity = 1; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 34) + 'px'; } else tip.style.opacity = 0;
+});
+
+/* ================= RENDER ================= */
+const HSEG = [['ftp', 'ALM FTP', '#0057C2'], ['ndf', 'NDF / FX-swap', '#1A6FD4'], ['alphas', 'Alphas', '#2E82E0'], ['capCharge', 'Capital charge', '#4A9BE8'],
+  ['opex', 'Opex', '#63ABEE'], ['cor', 'Cost of risk', '#8DC6FF'], ['covRec', 'Covenant recovery', '#C2E2FF']];
+let prev = null;
+function reason(R) {
+  const v = R.verdict[0];
+  if (v === '■') return R.total < R.hurdle ? `Total effective rate ${pct(R.total)} is ${Math.round(-R.gap * 10000)} bp below the full hurdle ${pct(R.hurdle)}.`
+    : `The client's negative CLTV (${money(S.cltv)} AZN) is not covered enough: ${R.comp < 0 ? 'future profit is negative' : 'future profit covers ' + pct(R.comp, 0)} (minimum ${pct(S.minComp, 0)}).`;
+  if (v === '◆') return `A financial covenant is breached — the pricing passes (${bp(R.gap)} vs the full hurdle), but the committee must decide.`;
+  if (v === '▲' && R.verdict.includes('APPROVE')) return R.gap < S.reviewBand ? `Total effective rate is only ${Math.round(R.gap * 10000)} bp above the full hurdle (review band ${Math.round(S.reviewBand * 10000)} bp).` : `Deposit LTV ${pct(R.depLTV, 0)} is above the ${pct(S.maxDepLTV, 0)} limit.`;
+  if (v === '●') return `Total effective rate ${pct(R.total)} is ${Math.round(R.gap * 10000)} bp above the full hurdle ${pct(R.hurdle)}; no covenant or CLTV issue.`;
+  return 'Check the inputs — the cash flows cannot be solved.';
+}
+function flags(R) {
+  const f = [];
+  if (R.ear < R.hurdle && R.total >= R.hurdle) f.push(`The hurdle is passed only thanks to operational income (${money(S.opIncome)} AZN / year): the loan on its own is ${Math.round((R.hurdle - R.ear) * 10000)} bp below the full hurdle.`);
+  if (S.opexBasis === 'Direct costs only') f.push(`Overheads (${pct(R.overhead)}) are excluded from the cost; with them the full hurdle would be ${pct(R.hurdle + R.overhead)}${R.total >= R.hurdle && R.total < R.hurdle + R.overhead ? ' and the loan would need repricing.' : '.'}`);
+  if (R.discOffered > 0 && R.discVerdict[0] === '▲') f.push(`The ${Math.round(R.discOffered * 10000)} bp discount needs at least ${pct(R.minDelivery, 0)} delivery of the committed new business — add it as a covenant trigger.`);
+  if (R.covStatus === 'BREACH') f.push(`Financial covenant breach: ${R.finCov.filter(c => !c.pass).map(c => c.name.split(' (')[0]).join(', ')} — committee decision required.`);
+  if (R.cltvApplies) f.push(`The client was loss-making last year (CLTV ${money(S.cltv)} AZN); ${R.comp < 0 ? 'future profit is negative' : 'future profit covers ' + pct(R.comp, 0) + ' of it'} (minimum ${pct(S.minComp, 0)}).`);
+  if (R.lostIncome > 0) f.push(`Efficiency covenants were missed last year: ${money(R.lostIncome)} AZN lost income is added to the hurdle.`);
+  if (R.depStatus[0] === '▲') f.push(`Deposit LTV ${pct(R.depLTV, 0)} is above the ${pct(S.maxDepLTV, 0)} limit.`);
+  if (R.raroc !== null && Math.round((R.raroc - R.target) * 1e8) < 0) f.push(`RAROC ${pct(R.raroc, 1)} is below the target ${pct(R.target)} (cost of equity).`);
+  if (R.ltvStatus[0] === '▲') f.push('LTV is above the policy limit (watch only).');
+  if (R.structure[0] === '▲') f.push(`Structure check: ${R.structure.slice(2)}.`);
+  return f;
+}
+function render(anchor) {
+  const aRect = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+  const R = compute(S);
+  CHIPS.forEach(f => f());
+  if (anchor && !(anchor.classList && anchor.classList.contains('preset'))) presetOn = -1;
+  document.querySelectorAll('.preset').forEach((b, i) => b.classList.toggle('on', i === presetOn));
+  SHOWS.forEach(([d, fn]) => d.classList.toggle('hide', !fn()));
+  VALS.forEach(([id, fn]) => {
+    const e = document.getElementById(id); let t = '';
+    try { t = fn(R); } catch (err) { t = '–'; }
+    if (e.textContent !== t && e.textContent !== '—') { e.classList.remove('hot'); void e.offsetWidth; e.classList.add('hot'); }
+    e.textContent = t;
+  });
+  const sym = R.verdict[0], col = VCOL[sym] || VCOL['▲'];
+  /* top bar */
+  animateTo('#tbGap', R.gap * 10000, x => (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)) + ' bp');
+  $('#tbGap').style.color = R.gap >= 0 ? '#fff' : col[0];
+  animateTo('#tbRaroc', R.raroc === null ? NaN : R.raroc * 100, x => isFinite(x) ? x.toFixed(1) + '%' : '–');
+  $('#tbRaroc').style.color = R.raroc !== null && R.raroc < R.target ? '#E8A317' : '#fff';
+  const chip = $('#tbChip'); chip.textContent = R.verdict; chip.style.background = sym === '●' ? 'var(--abb)' : col[2];
+  $('#tbFill').style.width = Math.max(0, Math.min(100, R.total / Math.max(R.hurdle, 1e-9) * 100)) + '%';
+  $('#tbFill').style.background = `linear-gradient(90deg,var(--deep),${col[0]})`;
+  /* verdict banner */
+  const vb = $('#vb'); vb.style.background = col[1]; vb.style.borderColor = col[2]; vb.style.color = col[0];
+  $('#vsym').textContent = sym; $('#vtxt').textContent = R.verdict.slice(2);
+  $('#vreason').textContent = reason(R);
+  $('#card').style.setProperty('--glow', col[3]);
+  $('#card').style.borderColor = col[2];
+  /* gauge: RAROC on a 0–40% ring */
+  const C = 326.7, arc = $('#arc'), max = 0.40;
+  const rv = R.raroc === null ? 0 : Math.max(0, Math.min(R.raroc, max));
+  arc.style.strokeDashoffset = C * (1 - rv / max);
+  arc.setAttribute('stroke', R.raroc !== null && R.raroc < R.target ? 'url(#gold)' : 'url(#gg)');
+  $('#tgt').style.transform = `rotate(${Math.min(R.target, max) / max * 360}deg)`;
+  animateTo('#gRaroc', R.raroc === null ? NaN : R.raroc * 100, x => isFinite(x) ? x.toFixed(1) + '%' : '–');
+  $('#gRaroc').style.color = R.raroc !== null && R.raroc < R.target ? '#F3D391' : '#fff';
+  $('#gTarget').textContent = R.raroc === null ? 'no capital' : `target ${pct(R.target)}`;
+  $('#mRt').textContent = R.raroc === null ? '–' : (R.raroc - R.target >= 0 ? '+' : '−') + Math.abs((R.raroc - R.target) * 100).toFixed(1) + ' pp'; $('#mRt').style.color = R.raroc !== null && R.raroc < R.target ? 'var(--gold)' : 'var(--abb4)';
+  $('#mEar').textContent = pct(R.ear); $('#mOim').textContent = pct(R.oim); $('#mTot').textContent = pct(R.total); $('#mHur').textContent = pct(R.hurdle);
+  $('#mGap').textContent = bp(R.gap); $('#mGap').style.color = R.gap >= 0 ? 'var(--abb4)' : 'var(--red)';
+  /* cost vs earnings bars */
+  const scale = Math.max(R.hurdle, R.total, 0.01) * 1.08;
+  const segs = (host, list) => { const h = $(host); h.innerHTML = ''; list.forEach(([v, n, c]) => { if (!(v > 0)) return; const d = document.createElement('div'); d.className = 'seg'; d.style.width = (v / scale * 100) + '%'; d.style.background = c; d.dataset.tip = `${n}: ${pct(v)}`; h.appendChild(d); }); };
+  segs('#barH', HSEG.map(([k, n, c]) => [k === 'cor' ? S.cor : R[k], n, c]));
+  segs('#barE', [[R.ear, 'Effective annual rate (net of commission)', 'linear-gradient(90deg,#1A8A6A,#3FBF8A)'], [R.oim, 'Operational income margin', '#8FE3C0']]);
+  ['#hm1', '#hm2'].forEach(m => { $(m).style.left = `calc(${R.hurdle / scale * 100}% - 1px)`; $(m).dataset.tip = `Full hurdle ${pct(R.hurdle)}`; });
+  $('#bvH').textContent = pct(R.hurdle); $('#bvE').textContent = pct(R.total); $('#bvE').style.color = R.gap >= 0 ? 'var(--grn)' : 'var(--red)';
+  $('#scaleLab').textContent = 'white line = hurdle';
+  /* minimum rate */
+  const below = S.rate < R.minRate - 1e-12;
+  $('#mult').classList.toggle('penalty', below);
+  $('#minv').textContent = pct(R.minRate);
+  $('#mins').innerHTML = `proposed ${pct(S.rate)} → <b class="num" style="color:${below ? 'var(--red)' : 'var(--abb4)'}">${bp(S.rate - R.minRate)}</b> · binding: ${R.binding}${below ? ` · type at least ${(Math.ceil(R.minRate * 1e4 - 1e-9) / 100).toFixed(2)}%` : ''}`;
+  /* callout */
+  const fl = flags(R), co = $('#callout');
+  co.className = 'callout' + (fl.length ? ' show ' + (fl.some(x => /breach|below the target|loss-making|Deposit LTV|missed/.test(x)) ? 'warn' : 'info') : '');
+  co.innerHTML = fl.length ? `<ul>${fl.map(x => `<li>${x}</li>`).join('')}</ul>` : '';
+  /* breakdown */
+  const rows = [
+    ['ftp', 'ALM FTP rate', R.ftp, S.structure === 'State back-to-back' ? 'state programme' : `curve at ${R.cf.wal.toFixed(2)} yrs`, '#0057C2'],
+    ['ndf', '+ NDF / FX-swap cost', R.ndf, S.structure === 'Deposit-backed + NDF (FX mismatch)' ? `${S.collCcy} → ${S.ccy}` : 'n/a', '#1A6FD4'],
+    ['alp', '+ Alphas', R.alphas, 'liquidity · strategic · behav.', '#2E82E0'],
+    ['cap', '+ Capital charge', R.capCharge, `${pct(R.capital, 1)} × ${pct(S.coe)} ÷ ${(1 - S.tax).toFixed(2)}`, '#4A9BE8'],
+    ['opx', '+ Opex', R.opex, S.opexBasis, '#63ABEE'],
+    ['cor', '+ Cost of risk', S.cor, 'from Risk', '#8DC6FF'],
+    ['cvr', '+ Covenant recovery', R.covRec, `${money(R.lostIncome)} lost income`, '#C2E2FF'],
+    ['hur', 'Full hurdle', R.hurdle, '', null, 'tot'],
+    ['ear', 'Effective annual rate', R.ear, `nominal ${pct(S.rate + S.disc)} + commission`, '#3FBF8A'],
+    ['oim', '+ Operational income margin', R.oim, `${money(S.opIncome)} ÷ ${money(R.totalExp)}`, '#8FE3C0'],
+    ['tot', 'Total effective annual rate', R.total, bp(R.gap) + ' vs hurdle', null, 'tot']
+  ];
+  const bd = $('#bd'); bd.innerHTML = '';
+  rows.forEach(([k, n, v, calc, c, cls]) => {
+    const row = document.createElement('div'); row.className = 'bdrow' + (cls ? ' ' + cls : '');
+    if (prev && Math.abs((prev[k] ?? 0) - v) > 1e-9) row.classList.add('flash');
+    row.innerHTML = `<span class="chip" style="background:${c || 'transparent'}"></span><span class="bdname">${n}</span><span class="bdcalc" title="${calc}">${calc}</span><span class="bdpts" style="${k === 'tot' ? `color:${R.gap >= 0 ? 'var(--grn)' : 'var(--red)'}` : ''}">${pct(v)}</span>`;
+    bd.appendChild(row);
+  });
+  /* ⑫ discount range */
+  const cmp = $('#cmp'); cmp.innerHTML = '';
+  const dmax = Math.max(R.dDown, R.dBase, R.dUp, R.dOwn, Math.max(0, R.discOffered), 0.005) * 1.15;
+  [['Loan on its own', 'no new business', R.dOwn, R.rawOwn], [`Downside`, `${pct(S.scen.down, 0)} delivery`, R.dDown, R.rawDown], [`Base`, `${pct(S.scen.base, 0)} delivery`, R.dBase, R.rawBase], [`Upside`, `${pct(S.scen.up, 0)} delivery`, R.dUp, R.rawUp]].forEach(([n, s, d, raw]) => {
+    const ok = R.discOffered <= d + 1e-12;
+    const row = document.createElement('div'); row.className = 'cmprow';
+    row.innerHTML = `<span class="cmpname">${n}<small>${s}</small></span>
+      <span class="cmpbar"><span class="cmpfill" style="display:block;width:${d / dmax * 100}%;background:linear-gradient(90deg,#0057C2,#8DC6FF)" data-tip="${n}: max ${Math.round(d * 10000)} bp${raw > d + 1e-12 ? ` (new business alone could pay ${Math.round(raw * 10000)} bp — capped at the minimum rate)` : ''}"></span>
+      ${R.discOffered > 0 ? `<span class="omark" style="left:calc(${R.discOffered / dmax * 100}% - 1px)" data-tip="offered ${Math.round(R.discOffered * 10000)} bp"></span>` : ''}</span>
+      <span class="cmpval">${Math.round(d * 10000)} bp</span><span class="cmpst" style="color:${R.discOffered > 0 ? (ok ? 'var(--abb4)' : 'var(--red)') : 'var(--dim)'}">${R.discOffered > 0 ? (ok ? '●' : '■') : ''}</span>`;
+    cmp.appendChild(row);
+  });
+  $('#limNote').textContent = `capped at ${Math.round(R.verdictLimit * 10000)} bp (rate − minimum)`;
+  const dv = R.discOffered <= 0 ? '– no discount offered' : R.discVerdict;
+  $('#dOff').textContent = R.discOffered > 0 ? `${Math.round(R.discOffered * 10000)} bp` : R.discOffered < 0 ? `buffer ${Math.round(-R.discOffered * 10000)} bp` : '0 bp';
+  $('#dVer').textContent = dv; $('#dVer').style.color = (VCOL[dv[0]] || ['var(--mute)'])[0];
+  $('#dMin').textContent = pct(R.minDelivery, 0);
+  $('#dMinS').textContent = R.minDelivery > 1 ? 'not achievable even at 100%' : R.minDelivery === 0 ? 'the loan covers itself' : 'of committed new business — covenant trigger';
+  const pvr = [['Loan on its own', R.pvLoan, R.pvLoan, R.pvLoan], ['New business', R.pvDown, R.pvBase, R.pvUp], ['Net result', R.netDown, R.netBase, R.netUp]];
+  $('#pvb').innerHTML = pvr.map(([n, a, b, c], i) => `<tr${i === 2 ? ' style="font-weight:700"' : ''}><td style="font-family:'IBM Plex Sans',system-ui,sans-serif">${n}</td>${[a, b, c].map(x => `<td class="r" style="color:${x < 0 ? 'var(--red)' : i === 2 ? 'var(--grn)' : 'var(--ink)'}">${money(x)}</td>`).join('')}</tr>`).join('');
+  /* reference rates */
+  const refs = [['Minimum rate for approval', R.minRate, `higher of the two tests below (binding: ${R.binding}) — drives the verdict`, true],
+    ['Minimum rate — hurdle test', R.minRate_h, 'total rate = full hurdle'],
+    ['Minimum rate — CLTV test', R.minRate_c, R.cltvApplies ? 'negative CLTV fully compensated' : 'applies only to current clients with a negative CLTV'],
+    ['Break-even — loan on its own', R.breakEven, 'effective rate = full hurdle, without operational income (info only)', false, true]];
+  const cmpTxt = (v, info) => {
+    if (v === null) return '<span style="color:var(--dim)">not applicable</span>';
+    const d = Math.round((S.rate - v) * 10000), ok = d >= 0;
+    const col = ok ? 'var(--abb4)' : info ? 'var(--gold)' : 'var(--red)';
+    return `<span style="color:${col}">${ok ? '●' : info ? '▲' : '■'} proposed is <b class="num">${Math.abs(d)} bp</b> ${ok ? 'above' : 'below'}</span>`;
+  };
+  $('#refs').innerHTML = `<div class="cmprow" style="background:rgba(0,87,194,.16);border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:4px"><span class="cmpname" style="width:auto;flex:1;color:var(--ink);font-weight:600">Proposed rate<small>the rate being tested</small></span><span class="cmpval" style="width:auto;font-size:15px">${pct(S.rate)}</span></div>`
+    + refs.map(([n, v, s, main, info]) => `<div class="cmprow"><span class="cmpname" style="width:auto;flex:1;${main ? 'color:var(--ink);font-weight:600' : ''}">${n}<small>${s}</small></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><span class="cmpval" style="width:auto">${v === null ? '–' : pct(v)}</span><span style="font-size:11px;white-space:nowrap">${cmpTxt(v, info)}</span></span></div>`).join('');
+  /* covenants & new business tables */
+  R.finCov.forEach((c, k) => $('#fcr' + k).innerHTML = `<span class="tag ${c.pass ? 'ok' : 'bad'}">${c.pass ? '● PASS' : '■ FAIL'}</span>`);
+  R.effCov.forEach((c, k) => { $('#ecl' + k).textContent = money(c.lost); $('#ecr' + k).innerHTML = `<span class="tag ${c.pass ? 'ok' : 'warn'}">${c.pass ? '● PASS' : '▲ SHORT'}</span>`; });
+  $('#eopi').textContent = money(S.opIncome);
+  R.nbLines.forEach((l, k) => $('#nbp' + k).textContent = money(l.profit));
+  $('#nbTot').textContent = `${money(R.nbProfit)} AZN / year at full delivery`;
+  /* floating delta */
+  if (prev && aRect) {
+    const d = Math.round((R.gap - prev.__gap) * 10000);
+    if (prev.__verdict !== R.verdict) floatTxt(R.verdict, sym === '●', aRect);
+    else if (d) floatTxt((d > 0 ? '+' : '−') + Math.abs(d) + ' bp', d > 0, aRect);
+  }
+  prev = Object.fromEntries(rows.map(r => [r[0], r[2]]));
+  prev.__gap = R.gap; prev.__verdict = R.verdict;
+}
+
+buildAll();
+render(null);
+</script>
+</body>
+</html>
